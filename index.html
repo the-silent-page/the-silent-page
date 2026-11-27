@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Silent Page</title>
+<meta name="description" content="An anonymous space to share thoughts, feelings and stories. No names, no accounts.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>
+  /* ============================================================
+     CONFIG — paste your Supabase project values here (see README).
+     Leave them empty to run in local demo mode.
+     ============================================================ */
+</style>
+<script>
+  window.SILENT_CONFIG = {
+    SUPABASE_URL: "https://gallzztrykuymrnbcpyz.supabase.co",
+    SUPABASE_ANON_KEY: "sb_publishable_o85eYM1n0eAdVcpdOHnIiw_OtNLb-PW"   // publishable key: safe to be public
+  };
+</script>
+<style>
+  :root {
+    --bg: #f6f2ea;
+    --paper: #fffdf8;
+    --ink: #2b2723;
+    --ink-soft: #6e665d;
+    --ink-faint: #a59c90;
+    --line: #e6dfd2;
+    --accent: #7a5c3e;
+    --accent-soft: #efe6d8;
+    --thought: #5b7083;
+    --feeling: #9a5b62;
+    --story: #5f7a5a;
+    --confession: #7b6597;
+    --shadow: 0 1px 2px rgba(60,45,30,.05), 0 8px 24px rgba(60,45,30,.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #161412; --paper: #1f1c19; --ink: #ece6dc; --ink-soft: #aaa196; --ink-faint: #6f675e;
+      --line: #2f2a25; --accent: #d2b48c; --accent-soft: #2b251f;
+      --thought: #93a9bd; --feeling: #d39aa1; --story: #9cba95; --confession: #b5a2d4;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.25);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #161412; --paper: #1f1c19; --ink: #ece6dc; --ink-soft: #aaa196; --ink-faint: #6f675e;
+    --line: #2f2a25; --accent: #d2b48c; --accent-soft: #2b251f;
+    --thought: #93a9bd; --feeling: #d39aa1; --story: #9cba95; --confession: #b5a2d4;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.25);
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.6 "Inter", system-ui, sans-serif;
+    transition: background .3s, color .3s;
+  }
+  .wrap { max-width: 680px; margin: 0 auto; padding: 0 16px; }
+
+  header { padding: 64px 0 28px; text-align: center; position: relative; }
+  .theme-toggle {
+    position: absolute; top: 20px; right: 0; background: none; border: 1px solid var(--line);
+    color: var(--ink-soft); width: 36px; height: 36px; border-radius: 50%; cursor: pointer; font-size: 15px;
+  }
+  .theme-toggle:hover { color: var(--ink); border-color: var(--ink-faint); }
+  h1 {
+    font-family: "Newsreader", Georgia, serif; font-weight: 400; font-size: clamp(2.4rem, 7vw, 3.4rem);
+    letter-spacing: -.02em; margin: 0; line-height: 1.1;
+  }
+  h1 em { color: var(--accent); }
+  .tagline { color: var(--ink-soft); margin: 12px auto 0; max-width: 30em; font-size: 1.02rem; }
+  .promise { display: flex; justify-content: center; gap: 18px; flex-wrap: wrap; margin-top: 18px;
+    font-size: .8rem; color: var(--ink-faint); letter-spacing: .02em; }
+  .promise span::before { content: "·"; margin-right: 6px; }
+
+  .composer {
+    background: var(--paper); border: 1px solid var(--line); border-radius: 14px;
+    box-shadow: var(--shadow); padding: 20px 20px 14px; margin-bottom: 36px;
+  }
+  .composer textarea {
+    width: 100%; border: 0; resize: none; background: transparent; color: var(--ink);
+    font: 1.18rem/1.6 "Newsreader", Georgia, serif; min-height: 120px; outline: none;
+  }
+  .composer textarea::placeholder { color: var(--ink-faint); font-style: italic; }
+  .composer-foot {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    border-top: 1px dashed var(--line); padding-top: 12px; margin-top: 6px;
+  }
+  .tags { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tag-pick {
+    border: 1px solid var(--line); background: transparent; color: var(--ink-soft);
+    border-radius: 999px; padding: 4px 12px; font: 500 .8rem "Inter", sans-serif; cursor: pointer;
+  }
+  .tag-pick[aria-pressed="true"] { background: var(--accent-soft); color: var(--ink); border-color: var(--ink-faint); }
+  .right { display: flex; align-items: center; gap: 12px; }
+  .count { font-size: .78rem; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+  .count.warn { color: var(--feeling); }
+  .send {
+    background: var(--ink); color: var(--paper); border: 0; border-radius: 999px;
+    padding: 8px 20px; font: 600 .88rem "Inter", sans-serif; cursor: pointer; transition: opacity .2s, transform .1s;
+  }
+  .send:hover { opacity: .88; }
+  .send:active { transform: scale(.97); }
+  .send:disabled { opacity: .35; cursor: not-allowed; }
+
+  /* ---------- sign-in (writer details) ---------- */
+  .signin h3 { font: 400 1.5rem "Newsreader", Georgia, serif; margin: 0 0 4px; }
+  .signin .sub { color: var(--ink-soft); font-size: .9rem; margin: 0 0 18px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field.full { grid-column: 1 / -1; }
+  .field label { font: 600 .74rem "Inter", sans-serif; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-soft); }
+  .field label .opt { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--ink-faint); }
+  .field input, .field select {
+    width: 100%; border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+    border-radius: 10px; padding: 10px 12px; font: 400 .95rem "Inter", sans-serif; outline: none;
+  }
+  .field input:focus, .field select:focus { border-color: var(--accent); }
+  .field.bad input, .field.bad select { border-color: var(--feeling); }
+  .phone-row { display: grid; grid-template-columns: 96px 1fr; gap: 8px; }
+  .privacy { font-size: .78rem; color: var(--ink-faint); margin: 16px 0 0; line-height: 1.5; }
+  .signin .actions { display: flex; justify-content: flex-end; margin-top: 16px; }
+  .whoami { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    font-size: .8rem; color: var(--ink-faint); margin: -4px 0 10px; }
+  .whoami b { color: var(--ink-soft); font-weight: 500; }
+  .linkbtn { background: none; border: 0; color: var(--accent); font: 500 .8rem "Inter", sans-serif; cursor: pointer; padding: 0; }
+  @media (max-width: 480px) { .grid { grid-template-columns: 1fr; } }
+
+  .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    margin-bottom: 18px; }
+  .toolbar h2 { font: 500 .78rem "Inter", sans-serif; text-transform: uppercase; letter-spacing: .12em;
+    color: var(--ink-faint); margin: 0; }
+  .filters { display: flex; gap: 4px; flex-wrap: wrap; }
+  .filter {
+    background: none; border: 0; color: var(--ink-faint); font: 500 .82rem "Inter", sans-serif;
+    padding: 4px 8px; border-radius: 6px; cursor: pointer;
+  }
+  .filter[aria-pressed="true"] { color: var(--ink); background: var(--accent-soft); }
+
+  .feed { display: flex; flex-direction: column; gap: 16px; padding-bottom: 40px; }
+  .post {
+    background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px 14px;
+    animation: rise .45s ease both;
+  }
+  .post.mine { border-left: 3px solid var(--accent); }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .post-body {
+    font: 1.12rem/1.65 "Newsreader", Georgia, serif; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0;
+  }
+  .post-meta { display: flex; align-items: center; justify-content: space-between; margin-top: 14px;
+    font-size: .78rem; color: var(--ink-faint); gap: 8px; }
+  .post-meta .left { display: flex; align-items: center; gap: 10px; }
+  .badge { font-weight: 600; text-transform: lowercase; letter-spacing: .02em; }
+  .badge.thought { color: var(--thought); }
+  .badge.feeling { color: var(--feeling); }
+  .badge.story { color: var(--story); }
+  .badge.confession { color: var(--confession); }
+  .felt {
+    background: none; border: 1px solid transparent; color: var(--ink-faint); border-radius: 999px;
+    padding: 3px 10px; font: 500 .78rem "Inter", sans-serif; cursor: pointer; display: inline-flex; gap: 6px; align-items: center;
+  }
+  .felt:hover { border-color: var(--line); color: var(--ink-soft); }
+  .felt.on { color: var(--feeling); }
+  .felt.on .heart { transform: scale(1.15); }
+  .heart { transition: transform .2s; display: inline-block; }
+
+  .more { display: block; margin: 0 auto 60px; background: none; border: 1px solid var(--line);
+    color: var(--ink-soft); border-radius: 999px; padding: 8px 22px; font: 500 .85rem "Inter", sans-serif; cursor: pointer; }
+  .more:hover { color: var(--ink); }
+  .empty, .status { text-align: center; color: var(--ink-faint); font-style: italic;
+    font-family: "Newsreader", serif; font-size: 1.1rem; padding: 40px 0; }
+
+  .banner { font-size: .8rem; color: var(--ink-soft); background: var(--accent-soft); border-radius: 10px;
+    padding: 10px 14px; margin-bottom: 20px; text-align: center; }
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0;
+    background: var(--ink); color: var(--paper); padding: 10px 18px; border-radius: 999px; font-size: .88rem;
+    transition: all .3s; pointer-events: none; max-width: calc(100% - 32px); text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  footer { text-align: center; color: var(--ink-faint); font-size: .78rem; padding: 0 0 40px; }
+  footer p { margin: 4px 0; }
+
+  @media (max-width: 480px) {
+    header { padding-top: 56px; }
+    .composer { padding: 16px 16px 12px; }
+    .post { padding: 18px 18px 12px; }
+    .composer-foot { flex-direction: column; align-items: stretch; }
+    .right { justify-content: space-between; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark mode">◐</button>
+      <h1>The <em>Silent</em> Page</h1>
+      <p class="tagline">An anonymous space to share thoughts, feelings and stories. Say what you can't say anywhere else.</p>
+      <div class="promise"><span>no names on posts</span><span>your details stay private</span><span>be kind</span></div>
+    </header>
+
+    <div id="banner" class="banner" hidden></div>
+
+    <section class="composer signin" id="signin" aria-label="Sign in to write" hidden>
+      <h3>Before you write</h3>
+      <p class="sub">Tell us a little about yourself. You only do this once on this device.</p>
+      <form id="signinForm" novalidate>
+        <div class="grid">
+          <div class="field">
+            <label for="country">Country</label>
+            <select id="country" required></select>
+          </div>
+          <div class="field">
+            <label for="state">State / region</label>
+            <input id="state" list="stateList" maxlength="80" autocomplete="address-level1" required>
+            <datalist id="stateList"></datalist>
+          </div>
+          <div class="field full">
+            <label for="phone">Phone number</label>
+            <div class="phone-row">
+              <input id="dial" maxlength="5" inputmode="tel" aria-label="Country code" value="+91" required>
+              <input id="phone" maxlength="15" inputmode="numeric" autocomplete="tel-national" placeholder="9876543210" required>
+            </div>
+          </div>
+          <div class="field full">
+            <label for="profession">Profession</label>
+            <input id="profession" list="profList" maxlength="80" placeholder="e.g. Teacher, Student, Engineer" required>
+            <datalist id="profList"></datalist>
+          </div>
+        </div>
+        <p class="privacy">Your details are saved privately and are seen only by the owner of this page. They are never shown next to your posts — everyone else sees your words without a name.</p>
+        <div class="actions"><button class="send" type="submit">Continue</button></div>
+      </form>
+    </section>
+
+    <section class="composer" id="composer" aria-label="Write a post" hidden>
+      <div class="whoami"><span>Writing as <b id="whoText"></b> · shown to others as <b>anonymous</b></span><button class="linkbtn" id="editMe">change details</button></div>
+      <label for="body" class="sr-only" style="position:absolute;left:-9999px">Your words</label>
+      <textarea id="body" maxlength="1000" placeholder="Write something no one knows…"></textarea>
+      <div class="composer-foot">
+        <div class="tags" id="tagPicker" role="group" aria-label="Kind of post">
+          <button class="tag-pick" data-tag="thought" aria-pressed="true">thought</button>
+          <button class="tag-pick" data-tag="feeling" aria-pressed="false">feeling</button>
+          <button class="tag-pick" data-tag="story" aria-pressed="false">story</button>
+          <button class="tag-pick" data-tag="confession" aria-pressed="false">confession</button>
+        </div>
+        <div class="right">
+          <span class="count" id="count">0 / 1000</span>
+          <button class="send" id="send" disabled>Release it</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="toolbar">
+      <h2>Recent whispers</h2>
+      <div class="filters" id="filters" role="group" aria-label="Filter posts">
+        <button class="filter" data-f="all" aria-pressed="true">all</button>
+        <button class="filter" data-f="thought" aria-pressed="false">thoughts</button>
+        <button class="filter" data-f="feeling" aria-pressed="false">feelings</button>
+        <button class="filter" data-f="story" aria-pressed="false">stories</button>
+        <button class="filter" data-f="confession" aria-pressed="false">confessions</button>
+      </div>
+    </div>
+
+    <main class="feed" id="feed" aria-live="polite">
+      <div class="status">Listening…</div>
+    </main>
+    <button class="more" id="more" hidden>Read older posts</button>
+
+    <footer>
+      <p>Be kind. Everything here is written by someone you'll never meet.</p>
+      <p>If you're struggling, please reach out to someone you trust or a local helpline.</p>
+    </footer>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+  const PAGE = 20;
+  const COOLDOWN_MS = 30_000;
+  const cfg = window.SILENT_CONFIG || {};
+  const live = !!(cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY && window.supabase);
+  const db = live ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
+
+  const $ = (id) => document.getElementById(id);
+  const feed = $("feed"), body = $("body"), send = $("send"), count = $("count"), more = $("more");
+  let tag = "thought", filter = "all", oldest = null, posts = [];
+
+  // ---------- small local helpers (stored only in this browser) ----------
+  const store = {
+    get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+  };
+  const mine = new Set(store.get("sp-mine", []));
+  const felt = new Set(store.get("sp-felt", []));
+
+  // ---------- sign-in: writer details ----------
+  const COUNTRIES = ("India|+91;United States|+1;United Kingdom|+44;Canada|+1;Australia|+61;United Arab Emirates|+971;" +
+    "Saudi Arabia|+966;Qatar|+974;Kuwait|+965;Oman|+968;Bahrain|+973;Pakistan|+92;Bangladesh|+880;Nepal|+977;" +
+    "Sri Lanka|+94;Bhutan|+975;Maldives|+960;Afghanistan|+93;Singapore|+65;Malaysia|+60;Indonesia|+62;Thailand|+66;" +
+    "Philippines|+63;Vietnam|+84;China|+86;Hong Kong|+852;Japan|+81;South Korea|+82;Germany|+49;France|+33;Italy|+39;" +
+    "Spain|+34;Portugal|+351;Netherlands|+31;Belgium|+32;Switzerland|+41;Austria|+43;Ireland|+353;Sweden|+46;" +
+    "Norway|+47;Denmark|+45;Finland|+358;Poland|+48;Russia|+7;Ukraine|+380;Turkey|+90;Israel|+972;Egypt|+20;" +
+    "South Africa|+27;Nigeria|+234;Kenya|+254;Ghana|+233;Ethiopia|+251;Morocco|+212;Brazil|+55;Mexico|+52;" +
+    "Argentina|+54;Chile|+56;Colombia|+57;Peru|+51;New Zealand|+64;Iran|+98;Iraq|+964;Jordan|+962;Lebanon|+961;Other|")
+    .split(";").map(s => { const [name, dial] = s.split("|"); return { name, dial }; });
+  const STATES = {
+    "India": "Andhra Pradesh,Arunachal Pradesh,Assam,Bihar,Chhattisgarh,Goa,Gujarat,Haryana,Himachal Pradesh,Jharkhand,Karnataka,Kerala,Madhya Pradesh,Maharashtra,Manipur,Meghalaya,Mizoram,Nagaland,Odisha,Punjab,Rajasthan,Sikkim,Tamil Nadu,Telangana,Tripura,Uttar Pradesh,Uttarakhand,West Bengal,Andaman and Nicobar Islands,Chandigarh,Dadra and Nagar Haveli and Daman and Diu,Delhi,Jammu and Kashmir,Ladakh,Lakshadweep,Puducherry",
+    "United States": "Alabama,Alaska,Arizona,Arkansas,California,Colorado,Connecticut,Delaware,Florida,Georgia,Hawaii,Idaho,Illinois,Indiana,Iowa,Kansas,Kentucky,Louisiana,Maine,Maryland,Massachusetts,Michigan,Minnesota,Mississippi,Missouri,Montana,Nebraska,Nevada,New Hampshire,New Jersey,New Mexico,New York,North Carolina,North Dakota,Ohio,Oklahoma,Oregon,Pennsylvania,Rhode Island,South Carolina,South Dakota,Tennessee,Texas,Utah,Vermont,Virginia,Washington,West Virginia,Wisconsin,Wyoming,District of Columbia",
+    "United Arab Emirates": "Abu Dhabi,Dubai,Sharjah,Ajman,Umm Al Quwain,Ras Al Khaimah,Fujairah",
+    "Canada": "Alberta,British Columbia,Manitoba,New Brunswick,Newfoundland and Labrador,Nova Scotia,Ontario,Prince Edward Island,Quebec,Saskatchewan,Northwest Territories,Nunavut,Yukon",
+    "Australia": "New South Wales,Victoria,Queensland,Western Australia,South Australia,Tasmania,Australian Capital Territory,Northern Territory",
+    "United Kingdom": "England,Scotland,Wales,Northern Ireland"
+  };
+  const PROFESSIONS = ["Student","Teacher","Engineer","Software Developer","Doctor","Nurse","Business Owner","Sales","Marketing",
+    "Designer","Accountant","Lawyer","Government Employee","Homemaker","Freelancer","Artist","Writer","Farmer","Retired","Unemployed"];
+
+  const signin = $("signin"), composer = $("composer"), form = $("signinForm");
+  const fCountry = $("country"), fState = $("state"), fDial = $("dial"), fPhone = $("phone"), fProf = $("profession");
+  fCountry.innerHTML = `<option value="" disabled selected>Select country</option>` +
+    COUNTRIES.map(c => `<option value="${c.name}" data-dial="${c.dial}">${c.name}${c.dial ? " (" + c.dial + ")" : ""}</option>`).join("");
+  $("profList").innerHTML = PROFESSIONS.map(p => `<option value="${p}">`).join("");
+  function fillStates() {
+    const list = STATES[fCountry.value];
+    $("stateList").innerHTML = list ? list.split(",").map(s => `<option value="${s}">`).join("") : "";
+  }
+  fCountry.addEventListener("change", () => {
+    const dial = fCountry.selectedOptions[0]?.dataset.dial;
+    if (dial) fDial.value = dial;
+    fState.value = ""; fillStates();
+  });
+  fPhone.addEventListener("input", () => { fPhone.value = fPhone.value.replace(/\D/g, ""); });
+
+  let me = store.get("sp-me", null);
+  function showWriter() {
+    if (me) {
+      $("whoText").textContent = `${me.profession} · ${me.state ? me.state + ", " : ""}${me.country}`;
+      signin.hidden = true; composer.hidden = false;
+    } else {
+      signin.hidden = false; composer.hidden = true;
+    }
+  }
+  $("editMe").onclick = () => {
+    if (me) {
+      fCountry.value = me.country; fillStates();
+      fState.value = me.state; fDial.value = me.dial_code; fPhone.value = me.phone; fProf.value = me.profession;
+    }
+    signin.hidden = false; composer.hidden = true; fCountry.focus();
+  };
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const checks = [
+      [fCountry, !!fCountry.value],
+      [fState, fState.value.trim().length >= 2],
+      [fDial, /^\+\d{1,4}$/.test(fDial.value.trim())],
+      [fPhone, /^\d{6,15}$/.test(fPhone.value)],
+      [fProf, fProf.value.trim().length >= 2]
+    ];
+    let ok = true;
+    checks.forEach(([el, good]) => { el.closest(".field").classList.toggle("bad", !good); if (!good) ok = false; });
+    if (!ok) { toast("Please fill in every field correctly."); return; }
+    me = { country: fCountry.value, state: fState.value.trim(), dial_code: fDial.value.trim(),
+           phone: fPhone.value, profession: fProf.value.trim() };
+    store.set("sp-me", me);
+    showWriter(); body.focus();
+  });
+
+  // ---------- theme ----------
+  const savedTheme = store.get("sp-theme", null);
+  if (savedTheme) document.documentElement.dataset.theme = savedTheme;
+  $("themeToggle").onclick = () => {
+    const isDark = document.documentElement.dataset.theme
+      ? document.documentElement.dataset.theme === "dark"
+      : matchMedia("(prefers-color-scheme: dark)").matches;
+    const next = isDark ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    store.set("sp-theme", next);
+  };
+
+  // ---------- demo backend (used when Supabase isn't configured) ----------
+  const demo = {
+    load() {
+      let p = store.get("sp-demo-posts", null);
+      if (!p) {
+        const now = Date.now(), m = 60_000;
+        p = [
+          { id: 5, body: "I still keep the voicemail. I don't listen to it. I just need to know it's there.", tag: "feeling", felt: 14, created_at: new Date(now - 7*m).toISOString() },
+          { id: 4, body: "Everyone thinks I'm the confident one at work. I rehearse every meeting in the shower.", tag: "confession", felt: 22, created_at: new Date(now - 52*m).toISOString() },
+          { id: 3, body: "Today a stranger held the door, smiled, and said \"take your time.\" I don't think they know how much I needed that.", tag: "story", felt: 31, created_at: new Date(now - 3*60*m).toISOString() },
+          { id: 2, body: "Maybe being quiet isn't the same as having nothing to say.", tag: "thought", felt: 9, created_at: new Date(now - 26*60*m).toISOString() },
+          { id: 1, body: "This is a place to put down the things you've been carrying. Go on.", tag: "thought", felt: 5, created_at: new Date(now - 3*24*60*m).toISOString() }
+        ];
+        store.set("sp-demo-posts", p);
+      }
+      return p;
+    },
+    async list(f, before) {
+      let p = this.load();
+      if (f !== "all") p = p.filter(x => x.tag === f);
+      if (before) p = p.filter(x => x.created_at < before);
+      return p.sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, PAGE);
+    },
+    async add(text, t, who) {
+      const p = this.load();
+      const row = { id: Math.max(0, ...p.map(x => x.id)) + 1, body: text, tag: t, felt: 0, created_at: new Date().toISOString() };
+      p.push(row); store.set("sp-demo-posts", p);
+      const d = store.get("sp-demo-details", []); d.push({ post_id: row.id, ...who }); store.set("sp-demo-details", d);
+      return row;
+    },
+    async feel(id) {
+      const p = this.load(); const r = p.find(x => x.id === id);
+      if (r) { r.felt++; store.set("sp-demo-posts", p); return r.felt; }
+    }
+  };
+
+  // ---------- real backend ----------
+  const api = live ? {
+    async list(f, before) {
+      let q = db.from("posts").select("id, body, tag, felt, created_at").order("created_at", { ascending: false }).limit(PAGE);
+      if (f !== "all") q = q.eq("tag", f);
+      if (before) q = q.lt("created_at", before);
+      const { data, error } = await q; if (error) throw error; return data;
+    },
+    async add(text, t, who) {
+      const { data, error } = await db.rpc("create_post", {
+        p_body: text, p_tag: t, p_country: who.country, p_state: who.state,
+        p_dial_code: who.dial_code, p_phone: who.phone, p_profession: who.profession
+      });
+      if (error) throw error; return data;
+    },
+    async feel(id) {
+      const { data, error } = await db.rpc("feel", { post_id: id }); if (error) throw error; return data;
+    }
+  } : demo;
+
+  if (!live) {
+    const b = $("banner");
+    b.textContent = "Demo mode — posts are saved only in this browser. Connect Supabase (see README) so everyone shares one page.";
+    b.hidden = false;
+  }
+
+  // ---------- rendering ----------
+  function ago(iso) {
+    const s = Math.max(1, (Date.now() - new Date(iso)) / 1000);
+    if (s < 60) return "just now";
+    const units = [["year", 31536000], ["month", 2592000], ["week", 604800], ["day", 86400], ["hour", 3600], ["minute", 60]];
+    for (const [u, n] of units) if (s >= n) { const v = Math.floor(s / n); return `${v} ${u}${v > 1 ? "s" : ""} ago`; }
+  }
+
+  function card(p) {
+    const el = document.createElement("article");
+    el.className = "post" + (mine.has(p.id) ? " mine" : "");
+    el.dataset.id = p.id;
+
+    const text = document.createElement("p");
+    text.className = "post-body";
+    text.textContent = p.body; // textContent keeps user text safe from HTML injection
+
+    const meta = document.createElement("div");
+    meta.className = "post-meta";
+    const left = document.createElement("div"); left.className = "left";
+    const badge = document.createElement("span"); badge.className = "badge " + p.tag; badge.textContent = p.tag;
+    const time = document.createElement("time"); time.dateTime = p.created_at; time.textContent = ago(p.created_at);
+    left.append(badge, time);
+    if (mine.has(p.id)) { const y = document.createElement("span"); y.textContent = "· yours"; left.append(y); }
+
+    const btn = document.createElement("button");
+    btn.className = "felt" + (felt.has(p.id) ? " on" : "");
+    btn.setAttribute("aria-label", "I felt this");
+    btn.innerHTML = `<span class="heart">${felt.has(p.id) ? "♥" : "♡"}</span><span class="n"></span>`;
+    btn.querySelector(".n").textContent = p.felt ? p.felt : "felt this";
+    btn.onclick = async () => {
+      if (felt.has(p.id)) return;
+      felt.add(p.id); store.set("sp-felt", [...felt]);
+      btn.classList.add("on"); btn.querySelector(".heart").textContent = "♥";
+      btn.querySelector(".n").textContent = (p.felt || 0) + 1;
+      try { const n = await api.feel(p.id); if (n != null) { p.felt = n; btn.querySelector(".n").textContent = n; } }
+      catch { toast("Couldn't send that — try again later."); }
+    };
+
+    meta.append(left, btn);
+    el.append(text, meta);
+    return el;
+  }
+
+  async function load(reset = true) {
+    try {
+      if (reset) { oldest = null; posts = []; }
+      const rows = await api.list(filter, oldest);
+      if (reset) feed.innerHTML = "";
+      rows.forEach(r => { if (!posts.some(x => x.id === r.id)) { posts.push(r); feed.append(card(r)); } });
+      if (rows.length) oldest = rows[rows.length - 1].created_at;
+      more.hidden = rows.length < PAGE;
+      if (!posts.length) feed.innerHTML = `<div class="empty">The page is silent. Be the first to write.</div>`;
+    } catch (e) {
+      console.error(e);
+      feed.innerHTML = `<div class="status">Couldn't reach the page right now. Please refresh in a moment.</div>`;
+    }
+  }
+
+  // ---------- composer ----------
+  function updateCount() {
+    const n = body.value.length;
+    count.textContent = `${n} / 1000`;
+    count.classList.toggle("warn", n > 900);
+    send.disabled = !body.value.trim();
+  }
+  body.addEventListener("input", () => {
+    body.style.height = "auto"; body.style.height = Math.max(120, body.scrollHeight) + "px";
+    updateCount();
+  });
+  body.addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") send.click(); });
+
+  $("tagPicker").addEventListener("click", (e) => {
+    const b = e.target.closest(".tag-pick"); if (!b) return;
+    tag = b.dataset.tag;
+    document.querySelectorAll(".tag-pick").forEach(x => x.setAttribute("aria-pressed", x === b));
+  });
+
+  send.onclick = async () => {
+    const text = body.value.trim();
+    if (!text) return;
+    if (!me) { showWriter(); return; }
+    const last = store.get("sp-last", 0);
+    const wait = COOLDOWN_MS - (Date.now() - last);
+    if (wait > 0) { toast(`Take a breath — you can post again in ${Math.ceil(wait / 1000)}s.`); return; }
+    send.disabled = true; send.textContent = "Releasing…";
+    try {
+      const row = await api.add(text, tag, me);
+      mine.add(row.id); store.set("sp-mine", [...mine]); store.set("sp-last", Date.now());
+      body.value = ""; body.style.height = ""; updateCount();
+      if (filter === "all" || filter === row.tag) {
+        feed.querySelector(".empty")?.remove();
+        if (!posts.some(x => x.id === row.id)) { posts.unshift(row); feed.prepend(card(row)); }
+      }
+      toast("Released. It's out there now.");
+    } catch (e) {
+      console.error(e); toast("Couldn't post right now. Please try again.");
+    } finally {
+      send.textContent = "Release it"; updateCount();
+    }
+  };
+
+  $("filters").addEventListener("click", (e) => {
+    const b = e.target.closest(".filter"); if (!b) return;
+    filter = b.dataset.f;
+    document.querySelectorAll(".filter").forEach(x => x.setAttribute("aria-pressed", x === b));
+    load(true);
+  });
+  more.onclick = () => load(false);
+
+  let toastTimer;
+  function toast(msg) {
+    const t = $("toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+  }
+
+  // ---------- live updates: new posts from others appear instantly ----------
+  if (live) {
+    db.channel("posts-feed")
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "posts" }, ({ new: row }) => {
+        if (posts.some(x => x.id === row.id)) return;
+        if (filter !== "all" && filter !== row.tag) return;
+        feed.querySelector(".empty")?.remove();
+        posts.unshift(row); feed.prepend(card(row));
+      })
+      .subscribe();
+  }
+
+  showWriter();
+  setInterval(() => document.querySelectorAll(".post time").forEach(t => t.textContent = ago(t.dateTime)), 60_000);
+  load(true);
+})();
+</script>
+</body>
+</html>
