@@ -250,6 +250,19 @@
             </select>
           </div>
           <div class="field">
+            <label for="age">Age</label>
+            <select id="age" required>
+              <option value="" disabled selected>Select age range</option>
+              <option value="13-17">13–17</option>
+              <option value="18-24">18–24</option>
+              <option value="25-34">25–34</option>
+              <option value="35-44">35–44</option>
+              <option value="45-54">45–54</option>
+              <option value="55-64">55–64</option>
+              <option value="65+">65+</option>
+            </select>
+          </div>
+          <div class="field full">
             <label for="profession">Profession</label>
             <input id="profession" list="profList" maxlength="80" placeholder="e.g. Teacher, Student, Engineer" required>
             <datalist id="profList"></datalist>
@@ -350,7 +363,7 @@
     "Designer","Accountant","Lawyer","Government Employee","Homemaker","Freelancer","Artist","Writer","Farmer","Retired","Unemployed"];
 
   const signin = $("signin"), composer = $("composer"), form = $("signinForm");
-  const fCountry = $("country"), fState = $("state"), fGender = $("gender"), fProf = $("profession");
+  const fCountry = $("country"), fState = $("state"), fGender = $("gender"), fAge = $("age"), fProf = $("profession");
   fCountry.innerHTML = `<option value="" disabled selected>Select country</option>` +
     COUNTRIES.map(c => `<option value="${c.name}">${c.name}</option>`).join("");
   $("profList").innerHTML = PROFESSIONS.map(p => `<option value="${p}">`).join("");
@@ -365,12 +378,12 @@
   function fillForm() {
     if (!me) return;
     fCountry.value = me.country || ""; fillStates();
-    fState.value = me.state || ""; fGender.value = me.gender || ""; fProf.value = me.profession || "";
+    fState.value = me.state || ""; fGender.value = me.gender || ""; fAge.value = me.age_range || ""; fProf.value = me.profession || "";
   }
   function showWriter() {
-    if (me && me.gender) {
+    if (me && me.gender && me.age_range) {
       const g = me.gender === "prefer not to say" ? "" : me.gender[0].toUpperCase() + me.gender.slice(1) + " · ";
-      $("whoText").textContent = `${g}${me.profession} · ${me.state ? me.state + ", " : ""}${me.country}`;
+      $("whoText").textContent = `${g}${me.age_range.replace("-", "–")} · ${me.profession} · ${me.state ? me.state + ", " : ""}${me.country}`;
       signin.hidden = true; composer.hidden = false;
     } else {
       fillForm();
@@ -384,12 +397,14 @@
       [fCountry, !!fCountry.value],
       [fState, fState.value.trim().length >= 2],
       [fGender, !!fGender.value],
+      [fAge, !!fAge.value],
       [fProf, fProf.value.trim().length >= 2]
     ];
     let ok = true;
     checks.forEach(([el, good]) => { el.closest(".field").classList.toggle("bad", !good); if (!good) ok = false; });
     if (!ok) { toast("Please fill in every field correctly."); return; }
-    me = { country: fCountry.value, state: fState.value.trim(), gender: fGender.value, profession: fProf.value.trim() };
+    me = { country: fCountry.value, state: fState.value.trim(), gender: fGender.value, age_range: fAge.value,
+           profession: fProf.value.trim() };
     store.set("sp-me", me);
     showWriter(); body.focus();
   });
@@ -463,9 +478,16 @@
     async add(text, t, who) {
       let { data, error } = await db.rpc("create_post", {
         p_body: text, p_tag: t, p_country: who.country, p_state: who.state,
-        p_gender: who.gender, p_profession: who.profession
+        p_gender: who.gender, p_age_range: who.age_range, p_profession: who.profession
       });
-      // Database not updated yet (update-gender-polls.sql not run): post the old way, without a phone number.
+      // Older database versions (update-gender-polls.sql not run, or an earlier version of it):
+      // fall back to what the database accepts. Never sends a phone number.
+      if (error && error.code === "PGRST202") {
+        ({ data, error } = await db.rpc("create_post", {
+          p_body: text, p_tag: t, p_country: who.country, p_state: who.state,
+          p_gender: who.gender, p_profession: who.profession
+        }));
+      }
       if (error && error.code === "PGRST202") {
         ({ data, error } = await db.rpc("create_post", {
           p_body: text, p_tag: t, p_country: who.country, p_state: who.state,
