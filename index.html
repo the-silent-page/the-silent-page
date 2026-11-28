@@ -262,11 +262,6 @@
               <option value="65+">65+</option>
             </select>
           </div>
-          <div class="field full">
-            <label for="profession">Profession</label>
-            <input id="profession" list="profList" maxlength="80" placeholder="e.g. Teacher, Student, Engineer" required>
-            <datalist id="profList"></datalist>
-          </div>
         </div>
         <p class="privacy">Your details are saved privately and are seen only by the owner of this page. They are never shown next to your posts — everyone else sees your words without a name.</p>
         <div class="actions"><button class="send" type="submit">Continue</button></div>
@@ -359,14 +354,10 @@
     "Australia": "New South Wales,Victoria,Queensland,Western Australia,South Australia,Tasmania,Australian Capital Territory,Northern Territory",
     "United Kingdom": "England,Scotland,Wales,Northern Ireland"
   };
-  const PROFESSIONS = ["Student","Teacher","Engineer","Software Developer","Doctor","Nurse","Business Owner","Sales","Marketing",
-    "Designer","Accountant","Lawyer","Government Employee","Homemaker","Freelancer","Artist","Writer","Farmer","Retired","Unemployed"];
-
   const signin = $("signin"), composer = $("composer"), form = $("signinForm");
-  const fCountry = $("country"), fState = $("state"), fGender = $("gender"), fAge = $("age"), fProf = $("profession");
+  const fCountry = $("country"), fState = $("state"), fGender = $("gender"), fAge = $("age");
   fCountry.innerHTML = `<option value="" disabled selected>Select country</option>` +
     COUNTRIES.map(c => `<option value="${c.name}">${c.name}</option>`).join("");
-  $("profList").innerHTML = PROFESSIONS.map(p => `<option value="${p}">`).join("");
   function fillStates() {
     const list = STATES[fCountry.value];
     $("stateList").innerHTML = list ? list.split(",").map(s => `<option value="${s}">`).join("") : "";
@@ -378,12 +369,12 @@
   function fillForm() {
     if (!me) return;
     fCountry.value = me.country || ""; fillStates();
-    fState.value = me.state || ""; fGender.value = me.gender || ""; fAge.value = me.age_range || ""; fProf.value = me.profession || "";
+    fState.value = me.state || ""; fGender.value = me.gender || ""; fAge.value = me.age_range || "";
   }
   function showWriter() {
     if (me && me.gender && me.age_range) {
       const g = me.gender === "prefer not to say" ? "" : me.gender[0].toUpperCase() + me.gender.slice(1) + " · ";
-      $("whoText").textContent = `${g}${me.age_range.replace("-", "–")} · ${me.profession} · ${me.state ? me.state + ", " : ""}${me.country}`;
+      $("whoText").textContent = `${g}${me.age_range.replace("-", "–")} · ${me.state ? me.state + ", " : ""}${me.country}`;
       signin.hidden = true; composer.hidden = false;
     } else {
       fillForm();
@@ -397,14 +388,12 @@
       [fCountry, !!fCountry.value],
       [fState, fState.value.trim().length >= 2],
       [fGender, !!fGender.value],
-      [fAge, !!fAge.value],
-      [fProf, fProf.value.trim().length >= 2]
+      [fAge, !!fAge.value]
     ];
     let ok = true;
     checks.forEach(([el, good]) => { el.closest(".field").classList.toggle("bad", !good); if (!good) ok = false; });
     if (!ok) { toast("Please fill in every field correctly."); return; }
-    me = { country: fCountry.value, state: fState.value.trim(), gender: fGender.value, age_range: fAge.value,
-           profession: fProf.value.trim() };
+    me = { country: fCountry.value, state: fState.value.trim(), gender: fGender.value, age_range: fAge.value };
     store.set("sp-me", me);
     showWriter(); body.focus();
   });
@@ -476,23 +465,19 @@
       const { data, error } = await q; if (error) throw error; return data;
     },
     async add(text, t, who) {
-      let { data, error } = await db.rpc("create_post", {
-        p_body: text, p_tag: t, p_country: who.country, p_state: who.state,
-        p_gender: who.gender, p_age_range: who.age_range, p_profession: who.profession
-      });
-      // Older database versions (update-gender-polls.sql not run, or an earlier version of it):
-      // fall back to what the database accepts. Never sends a phone number.
-      if (error && error.code === "PGRST202") {
-        ({ data, error } = await db.rpc("create_post", {
-          p_body: text, p_tag: t, p_country: who.country, p_state: who.state,
-          p_gender: who.gender, p_profession: who.profession
-        }));
-      }
-      if (error && error.code === "PGRST202") {
-        ({ data, error } = await db.rpc("create_post", {
-          p_body: text, p_tag: t, p_country: who.country, p_state: who.state,
-          p_dial_code: null, p_phone: null, p_profession: who.profession
-        }));
+      const base = { p_body: text, p_tag: t, p_country: who.country, p_state: who.state };
+      // Newest database first. Older versions (update-gender-polls.sql not run, or an earlier version of it)
+      // still require a profession, so they get "not asked". A phone number is never sent.
+      const attempts = [
+        { ...base, p_gender: who.gender, p_age_range: who.age_range },
+        { ...base, p_gender: who.gender, p_age_range: who.age_range, p_profession: "not asked" },
+        { ...base, p_gender: who.gender, p_profession: "not asked" },
+        { ...base, p_dial_code: null, p_phone: null, p_profession: "not asked" }
+      ];
+      let data, error;
+      for (const args of attempts) {
+        ({ data, error } = await db.rpc("create_post", args));
+        if (!error || error.code !== "PGRST202") break;
       }
       if (error) throw error; return data;
     },
