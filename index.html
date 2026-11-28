@@ -121,7 +121,6 @@
   }
   .field input:focus, .field select:focus { border-color: var(--accent); }
   .field.bad input, .field.bad select { border-color: var(--feeling); }
-  .phone-row { display: grid; grid-template-columns: 96px 1fr; gap: 8px; }
   .privacy { font-size: .78rem; color: var(--ink-faint); margin: 16px 0 0; line-height: 1.5; }
   .signin .actions { display: flex; justify-content: flex-end; margin-top: 16px; }
   .whoami { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
@@ -129,6 +128,24 @@
   .whoami b { color: var(--ink-soft); font-weight: 500; }
   .linkbtn { background: none; border: 0; color: var(--accent); font: 500 .8rem "Inter", sans-serif; cursor: pointer; padding: 0; }
   @media (max-width: 480px) { .grid { grid-template-columns: 1fr; } }
+
+  /* ---------- community poll ---------- */
+  .poll { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow);
+    padding: 20px; margin-bottom: 36px; }
+  .poll-kicker { font: 600 .72rem "Inter", sans-serif; text-transform: uppercase; letter-spacing: .12em; color: var(--accent); }
+  .poll h3 { font: 400 1.35rem/1.35 "Newsreader", Georgia, serif; margin: 6px 0 14px; }
+  .poll-opts { display: flex; flex-direction: column; gap: 8px; }
+  .poll-opt { position: relative; overflow: hidden; display: flex; justify-content: space-between; gap: 12px;
+    width: 100%; text-align: left; border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+    border-radius: 10px; padding: 10px 14px; font: 400 .95rem "Inter", sans-serif; cursor: pointer; }
+  .poll-opt:not(:disabled):hover { border-color: var(--accent); }
+  .poll-opt:disabled { cursor: default; }
+  .poll-opt .fill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--accent-soft); transition: width .5s ease; }
+  .poll-opt .label, .poll-opt .pct { position: relative; }
+  .poll-opt .pct { color: var(--ink-soft); font-variant-numeric: tabular-nums; font-weight: 500; }
+  .poll-opt.chosen { border-color: var(--accent); }
+  .poll-opt.chosen .label::after { content: " ✓"; color: var(--accent); }
+  .poll-foot { font-size: .78rem; color: var(--ink-faint); margin: 12px 0 0; }
 
   .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
     margin-bottom: 18px; }
@@ -222,14 +239,17 @@
             <input id="state" list="stateList" maxlength="80" autocomplete="address-level1" required>
             <datalist id="stateList"></datalist>
           </div>
-          <div class="field full">
-            <label for="phone">Phone number</label>
-            <div class="phone-row">
-              <input id="dial" maxlength="5" inputmode="tel" aria-label="Country code" value="+91" required>
-              <input id="phone" maxlength="15" inputmode="numeric" autocomplete="tel-national" placeholder="9876543210" required>
-            </div>
+          <div class="field">
+            <label for="gender">Gender</label>
+            <select id="gender" required>
+              <option value="" disabled selected>Select gender</option>
+              <option value="female">Female</option>
+              <option value="male">Male</option>
+              <option value="non-binary">Non-binary</option>
+              <option value="prefer not to say">Prefer not to say</option>
+            </select>
           </div>
-          <div class="field full">
+          <div class="field">
             <label for="profession">Profession</label>
             <input id="profession" list="profList" maxlength="80" placeholder="e.g. Teacher, Student, Engineer" required>
             <datalist id="profList"></datalist>
@@ -256,6 +276,13 @@
           <button class="send" id="send" disabled>Release it</button>
         </div>
       </div>
+    </section>
+
+    <section class="poll" id="poll" aria-label="Community poll" hidden>
+      <div class="poll-kicker">Community poll</div>
+      <h3 id="pollQ"></h3>
+      <div class="poll-opts" id="pollOpts"></div>
+      <p class="poll-foot" id="pollFoot"></p>
     </section>
 
     <div class="toolbar">
@@ -323,51 +350,46 @@
     "Designer","Accountant","Lawyer","Government Employee","Homemaker","Freelancer","Artist","Writer","Farmer","Retired","Unemployed"];
 
   const signin = $("signin"), composer = $("composer"), form = $("signinForm");
-  const fCountry = $("country"), fState = $("state"), fDial = $("dial"), fPhone = $("phone"), fProf = $("profession");
+  const fCountry = $("country"), fState = $("state"), fGender = $("gender"), fProf = $("profession");
   fCountry.innerHTML = `<option value="" disabled selected>Select country</option>` +
-    COUNTRIES.map(c => `<option value="${c.name}" data-dial="${c.dial}">${c.name}${c.dial ? " (" + c.dial + ")" : ""}</option>`).join("");
+    COUNTRIES.map(c => `<option value="${c.name}">${c.name}</option>`).join("");
   $("profList").innerHTML = PROFESSIONS.map(p => `<option value="${p}">`).join("");
   function fillStates() {
     const list = STATES[fCountry.value];
     $("stateList").innerHTML = list ? list.split(",").map(s => `<option value="${s}">`).join("") : "";
   }
-  fCountry.addEventListener("change", () => {
-    const dial = fCountry.selectedOptions[0]?.dataset.dial;
-    if (dial) fDial.value = dial;
-    fState.value = ""; fillStates();
-  });
-  fPhone.addEventListener("input", () => { fPhone.value = fPhone.value.replace(/\D/g, ""); });
+  fCountry.addEventListener("change", () => { fState.value = ""; fillStates(); });
 
+  // Details saved before the gender update had a phone number and no gender: ask once more, pre-filled.
   let me = store.get("sp-me", null);
+  function fillForm() {
+    if (!me) return;
+    fCountry.value = me.country || ""; fillStates();
+    fState.value = me.state || ""; fGender.value = me.gender || ""; fProf.value = me.profession || "";
+  }
   function showWriter() {
-    if (me) {
-      $("whoText").textContent = `${me.profession} · ${me.state ? me.state + ", " : ""}${me.country}`;
+    if (me && me.gender) {
+      const g = me.gender === "prefer not to say" ? "" : me.gender[0].toUpperCase() + me.gender.slice(1) + " · ";
+      $("whoText").textContent = `${g}${me.profession} · ${me.state ? me.state + ", " : ""}${me.country}`;
       signin.hidden = true; composer.hidden = false;
     } else {
+      fillForm();
       signin.hidden = false; composer.hidden = true;
     }
   }
-  $("editMe").onclick = () => {
-    if (me) {
-      fCountry.value = me.country; fillStates();
-      fState.value = me.state; fDial.value = me.dial_code; fPhone.value = me.phone; fProf.value = me.profession;
-    }
-    signin.hidden = false; composer.hidden = true; fCountry.focus();
-  };
+  $("editMe").onclick = () => { fillForm(); signin.hidden = false; composer.hidden = true; fCountry.focus(); };
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     const checks = [
       [fCountry, !!fCountry.value],
       [fState, fState.value.trim().length >= 2],
-      [fDial, /^\+\d{1,4}$/.test(fDial.value.trim())],
-      [fPhone, /^\d{6,15}$/.test(fPhone.value)],
+      [fGender, !!fGender.value],
       [fProf, fProf.value.trim().length >= 2]
     ];
     let ok = true;
     checks.forEach(([el, good]) => { el.closest(".field").classList.toggle("bad", !good); if (!good) ok = false; });
     if (!ok) { toast("Please fill in every field correctly."); return; }
-    me = { country: fCountry.value, state: fState.value.trim(), dial_code: fDial.value.trim(),
-           phone: fPhone.value, profession: fProf.value.trim() };
+    me = { country: fCountry.value, state: fState.value.trim(), gender: fGender.value, profession: fProf.value.trim() };
     store.set("sp-me", me);
     showWriter(); body.focus();
   });
@@ -417,6 +439,16 @@
     async feel(id) {
       const p = this.load(); const r = p.find(x => x.id === id);
       if (r) { r.felt++; store.set("sp-demo-posts", p); return r.felt; }
+    },
+    async poll() {
+      return store.get("sp-demo-poll", null) || { id: 1, question: "What should The Silent Page add next?", options: [
+        { id: 1, label: "Replies to posts", position: 1, votes: 12 },
+        { id: 2, label: "A daily writing prompt", position: 2, votes: 19 },
+        { id: 3, label: "Nothing, keep it simple", position: 3, votes: 7 } ] };
+    },
+    async vote(optionId) {
+      const poll = await this.poll(); const o = poll.options.find(x => x.id === optionId);
+      if (o) { o.votes++; store.set("sp-demo-poll", poll); return o.votes; }
     }
   };
 
@@ -429,14 +461,32 @@
       const { data, error } = await q; if (error) throw error; return data;
     },
     async add(text, t, who) {
-      const { data, error } = await db.rpc("create_post", {
+      let { data, error } = await db.rpc("create_post", {
         p_body: text, p_tag: t, p_country: who.country, p_state: who.state,
-        p_dial_code: who.dial_code, p_phone: who.phone, p_profession: who.profession
+        p_gender: who.gender, p_profession: who.profession
       });
+      // Database not updated yet (update-gender-polls.sql not run): post the old way, without a phone number.
+      if (error && error.code === "PGRST202") {
+        ({ data, error } = await db.rpc("create_post", {
+          p_body: text, p_tag: t, p_country: who.country, p_state: who.state,
+          p_dial_code: null, p_phone: null, p_profession: who.profession
+        }));
+      }
       if (error) throw error; return data;
     },
     async feel(id) {
       const { data, error } = await db.rpc("feel", { post_id: id }); if (error) throw error; return data;
+    },
+    async poll() {
+      // Newest open poll. Returns null if there is none (or the polls table isn't set up yet).
+      const { data, error } = await db.from("polls")
+        .select("id, question, options:poll_options(id, label, position, votes)")
+        .eq("is_open", true).order("created_at", { ascending: false }).limit(1);
+      if (error || !data || !data.length) return null;
+      return data[0];
+    },
+    async vote(optionId) {
+      const { data, error } = await db.rpc("vote", { option_id: optionId }); if (error) throw error; return data;
     }
   } : demo;
 
@@ -503,6 +553,48 @@
       console.error(e);
       feed.innerHTML = `<div class="status">Couldn't reach the page right now. Please refresh in a moment.</div>`;
     }
+  }
+
+  // ---------- community poll (one vote per browser) ----------
+  const voted = store.get("sp-voted", {});
+  function renderPoll(poll) {
+    const opts = [...poll.options].sort((a, b) => a.position - b.position || a.id - b.id);
+    const chosen = voted[poll.id];
+    const total = opts.reduce((s, o) => s + (o.votes || 0), 0);
+    $("pollQ").textContent = poll.question;
+    const wrap = $("pollOpts"); wrap.innerHTML = "";
+    opts.forEach(o => {
+      const b = document.createElement("button");
+      b.className = "poll-opt" + (chosen === o.id ? " chosen" : "");
+      const fill = document.createElement("span"); fill.className = "fill";
+      const label = document.createElement("span"); label.className = "label"; label.textContent = o.label;
+      const pct = document.createElement("span"); pct.className = "pct";
+      if (chosen != null) {
+        const p = total ? Math.round((o.votes || 0) * 100 / total) : 0;
+        pct.textContent = p + "%"; b.disabled = true;
+        requestAnimationFrame(() => { fill.style.width = p + "%"; });
+      }
+      b.append(fill, label, pct);
+      b.onclick = async () => {
+        if (voted[poll.id] != null) return;
+        voted[poll.id] = o.id; store.set("sp-voted", voted);
+        o.votes = (o.votes || 0) + 1; renderPoll(poll);
+        try {
+          const n = await api.vote(o.id);
+          if (n == null) toast("This poll has just closed.");
+          else { o.votes = n; renderPoll(poll); }
+        } catch { toast("Couldn't send your vote — try again later."); }
+      };
+      wrap.append(b);
+    });
+    $("pollFoot").textContent = chosen != null
+      ? `${total} vote${total === 1 ? "" : "s"} · thanks for sharing your view`
+      : "Tap an option to vote. Votes are anonymous.";
+    $("poll").hidden = false;
+  }
+  async function loadPoll() {
+    try { const poll = await api.poll(); if (poll && poll.options && poll.options.length) renderPoll(poll); }
+    catch (e) { console.error(e); }
   }
 
   // ---------- composer ----------
@@ -577,6 +669,7 @@
   showWriter();
   setInterval(() => document.querySelectorAll(".post time").forEach(t => t.textContent = ago(t.dateTime)), 60_000);
   load(true);
+  loadPoll();
 })();
 </script>
 </body>
